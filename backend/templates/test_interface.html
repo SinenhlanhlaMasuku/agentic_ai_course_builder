@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Agentic AI Course Builder - Test Interface</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .form-group { margin: 15px 0; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { padding: 8px; width: 200px; }
+        button { padding: 10px 20px; background: #4CAF50; color: white; border: none; cursor: pointer; }
+        .result { margin: 20px 0; padding: 15px; background: #f9f9f9; border: 1px solid #ddd; }
+        .workflow { background: #e3f2fd; padding: 15px; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Agentic AI Course Builder</h1>
+        
+        <div class="workflow">
+            <h3>🤖 Multi-Agent Workflow:</h3>
+            <p><strong>Step 1:</strong> Create Template → <strong>Step 2:</strong> User Approval → <strong>Step 3:</strong> Generate Full Course → <strong>Step 4:</strong> Final Review</p>
+            <small>After approval, all agents work together to create complete course content including theory, labs, exercises, and assessments.</small>
+        </div>
+
+        <form id="courseForm">
+            <div class="form-group">
+                <label for="title">Course Title:</label>
+                <input type="text" id="title" name="title" value="Python Programming" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="level">Level:</label>
+                <select id="level" name="level" required>
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="duration">Duration (months):</label>
+                <input type="number" id="duration" name="duration" value="3" min="1" max="12" required>
+            </div>
+            
+            <button type="submit">🚀 Start Course Creation</button>
+        </form>
+
+        <div id="result" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        document.getElementById('courseForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const courseData = {
+                title: formData.get('title'),
+                level: formData.get('level'),
+                duration_months: parseInt(formData.get('duration'))
+            };
+            
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = '<p>🔄 Starting multi-agent workflow...</p>';
+            
+            try {
+                const response = await fetch('/course', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(courseData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'awaiting_approval') {
+                    resultDiv.innerHTML = `
+                        <h3>✅ Course Template Generated!</h3>
+                        <p><strong>Status:</strong> ${result.message}</p>
+                        <p><strong>Approval ID:</strong> ${result.approval_id}</p>
+                        <p><strong>Chapters Created:</strong> ${result.template.chapters.length}</p>
+                        <p><strong>Total Weeks:</strong> ${result.template.total_weeks}</p>
+                        <a href="/approval-interface?approval_id=${result.approval_id}">
+                            <button>📝 Review & Approve Template</button>
+                        </a>
+                        <div style="margin-top: 15px; padding: 10px; background: #e3f2fd; border-radius: 5px;">
+                            <h4>📋 Template Preview:</h4>
+                            ${result.template.chapters.map((ch, i) => `
+                                <div style="margin: 10px 0; padding: 10px; background: white; border-radius: 3px;">
+                                    <strong>${ch.title}</strong><br>
+                                    <small>Units: ${ch.units.length} | Labs: ${ch.labs.length} | Exercises: ${ch.exercises.length}</small>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                } else if (result.status === 'completed') {
+                    resultDiv.innerHTML = `
+                        <h3>🎉 Full Course Generated!</h3>
+                        <p><strong>Course ID:</strong> ${result.course_id}</p>
+                        <p><strong>Status:</strong> ${result.message}</p>
+                        <a href="/course-review-interface?course_id=${result.course_id}" target="_blank">
+                            <button>📖 Review Complete Course</button>
+                        </a>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p>❌ Error: ${result.message || 'Unknown error'}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>❌ Network Error: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

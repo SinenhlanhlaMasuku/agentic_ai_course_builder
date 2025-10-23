@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Course Template Approval</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; }
+        .chapter { background: #f8f9fa; padding: 20px; margin: 15px 0; border-radius: 8px; border-left: 4px solid #007bff; }
+        .chapter-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .chapter-title { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; font-weight: bold; margin-right: 10px; }
+        .section { margin: 15px 0; padding: 15px; background: white; border-radius: 5px; border: 1px solid #e0e0e0; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .section-title { font-weight: bold; color: #333; }
+        .item-list { list-style: none; padding: 0; }
+        .item { display: flex; align-items: center; margin: 8px 0; padding: 8px; background: #f9f9f9; border-radius: 4px; }
+        .item input { flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 3px; margin-right: 10px; }
+        .btn { padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; margin: 2px; }
+        .btn-add { background: #28a745; color: white; }
+        .btn-remove { background: #dc3545; color: white; }
+        .btn-chapter { background: #17a2b8; color: white; padding: 10px 20px; font-size: 14px; }
+        .action-buttons { text-align: center; margin-top: 30px; padding: 25px; background: #f8f9fa; border-radius: 8px; }
+        .action-buttons button { padding: 15px 30px; margin: 10px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; }
+        .approve { background: #28a745; color: white; }
+        .reject { background: #dc3545; color: white; }
+        .loading { text-align: center; padding: 50px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📋 Course Template Review</h1>
+        
+        <div id="loading" class="loading">
+            <p>🔄 Loading course template...</p>
+        </div>
+        
+        <div id="content" style="display: none;">
+            <div id="chapters"></div>
+            
+            <div class="action-buttons">
+                <button class="btn-chapter" onclick="addChapter()">➕ Add Chapter</button>
+                <hr style="margin: 20px 0;">
+                <button class="approve" onclick="approveCourse()">✅ Approve & Generate Full Course</button>
+                <button class="reject" onclick="rejectCourse()">❌ Reject Template</button>
+            </div>
+        </div>
+        
+        <div id="result" style="display: none; margin-top: 20px; padding: 20px; border-radius: 5px;"></div>
+    </div>
+
+    <script>
+        let approvalId = null;
+        let courseData = null;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        approvalId = urlParams.get('approval_id');
+
+        if (!approvalId) {
+            document.getElementById('loading').innerHTML = '<p>❌ No approval ID provided</p>';
+        } else {
+            loadApprovalData();
+        }
+
+        async function loadApprovalData() {
+            try {
+                const response = await fetch(`/approval/${approvalId}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const data = await response.json();
+                courseData = data.template;
+                if (!courseData || !courseData.chapters) {
+                    throw new Error('Invalid template data');
+                }
+                displayCourseTemplate();
+            } catch (error) {
+                document.getElementById('loading').innerHTML = `
+                    <p>❌ Error loading template: ${error.message}</p>
+                    <p>Approval ID: ${approvalId}</p>
+                    <p>Please try generating a new course from the test page.</p>
+                `;
+            }
+        }
+
+        function displayCourseTemplate() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+            
+            // Show course info
+            document.querySelector('h1').innerHTML = `📋 ${courseData.title} - ${courseData.level} (${courseData.duration_months} months)`;
+            
+            renderChapters();
+        }
+        
+        function renderChapters() {
+            const chaptersHtml = courseData.chapters.map((chapter, chapterIndex) => `
+                <div class="chapter">
+                    <div class="chapter-header">
+                        <input type="text" class="chapter-title" value="${chapter.title}" onchange="updateChapterTitle(${chapterIndex}, this.value)">
+                        <button class="btn btn-remove" onclick="removeChapter(${chapterIndex})">🗑️ Remove</button>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-header">
+                            <span class="section-title">📖 Units (${chapter.units.length})</span>
+                            <button class="btn btn-add" onclick="addItem(${chapterIndex}, 'units')">➕ Add</button>
+                        </div>
+                        <ul class="item-list">
+                            ${chapter.units.map((unit, unitIndex) => `
+                                <li class="item">
+                                    <input type="text" value="${unit}" onchange="updateItem(${chapterIndex}, 'units', ${unitIndex}, this.value)">
+                                    <button class="btn btn-remove" onclick="removeItem(${chapterIndex}, 'units', ${unitIndex})">🗑️</button>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-header">
+                            <span class="section-title">🧪 Labs (${chapter.labs.length})</span>
+                            <button class="btn btn-add" onclick="addItem(${chapterIndex}, 'labs')">➕ Add</button>
+                        </div>
+                        <ul class="item-list">
+                            ${chapter.labs.map((lab, labIndex) => `
+                                <li class="item">
+                                    <input type="text" value="${lab}" onchange="updateItem(${chapterIndex}, 'labs', ${labIndex}, this.value)">
+                                    <button class="btn btn-remove" onclick="removeItem(${chapterIndex}, 'labs', ${labIndex})">🗑️</button>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-header">
+                            <span class="section-title">💪 Exercises (${chapter.exercises.length})</span>
+                            <button class="btn btn-add" onclick="addItem(${chapterIndex}, 'exercises')">➕ Add</button>
+                        </div>
+                        <ul class="item-list">
+                            ${chapter.exercises.map((exercise, exerciseIndex) => `
+                                <li class="item">
+                                    <input type="text" value="${exercise}" onchange="updateItem(${chapterIndex}, 'exercises', ${exerciseIndex}, this.value)">
+                                    <button class="btn btn-remove" onclick="removeItem(${chapterIndex}, 'exercises', ${exerciseIndex})">🗑️</button>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.getElementById('chapters').innerHTML = chaptersHtml;
+        }
+
+        function updateChapterTitle(chapterIndex, newTitle) {
+            courseData.chapters[chapterIndex].title = newTitle;
+        }
+        
+        function addChapter() {
+            const newChapter = {
+                title: `Chapter ${courseData.chapters.length + 1}: New Chapter`,
+                description: "New chapter description",
+                units: ['New Unit 1'],
+                labs: ['New Lab 1'],
+                exercises: ['New Exercise 1']
+            };
+            courseData.chapters.push(newChapter);
+            renderChapters();
+        }
+        
+        function removeChapter(chapterIndex) {
+            if (confirm('Remove this chapter?')) {
+                courseData.chapters.splice(chapterIndex, 1);
+                renderChapters();
+            }
+        }
+        
+        function addItem(chapterIndex, section) {
+            const newItem = `New ${section.slice(0, -1)} ${courseData.chapters[chapterIndex][section].length + 1}`;
+            courseData.chapters[chapterIndex][section].push(newItem);
+            renderChapters();
+        }
+        
+        function removeItem(chapterIndex, section, itemIndex) {
+            courseData.chapters[chapterIndex][section].splice(itemIndex, 1);
+            renderChapters();
+        }
+        
+        function updateItem(chapterIndex, section, itemIndex, newValue) {
+            courseData.chapters[chapterIndex][section][itemIndex] = newValue;
+        }
+
+        function rejectCourse() {
+            const reason = prompt('Reason for rejection:');
+            if (reason) {
+                document.getElementById('result').style.display = 'block';
+                document.getElementById('result').innerHTML = `<p>❌ Rejected: ${reason}</p>`;
+            }
+        }
+
+        async function approveCourse() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = '<p>🚀 Generating full course...</p>';
+            
+            try {
+                const response = await fetch(`/approve-course/${approvalId}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        approved: true,
+                        modifications: {
+                            title: courseData.title,
+                            level: courseData.level,
+                            duration_months: courseData.duration_months,
+                            new_chapters: courseData.chapters
+                        }
+                    })
+                });
+                
+                const result = await response.json();
+                if (result.status === 'completed') {
+                    resultDiv.innerHTML = `
+                        <h3>🎉 Course Generated!</h3>
+                        <p>Course ID: ${result.course_id}</p>
+                        <a href="/course-review-interface?course_id=${result.course_id}" target="_blank">
+                            <button class="approve">View Course</button>
+                        </a>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>❌ Error: ${error.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
